@@ -61,9 +61,36 @@ ZCode 装在非默认目录时：
 python inject_windows.py --install --zcode-dir "E:\Apps\ZCode"
 ```
 
+### 无人值守安装（脚本 / 远程场景）
+
+`bin\install-detached.cmd` 不需要交互，适合从其他程序、远程会话或自动化里调用：
+
+- 先给 15 秒宽限期（方便保存工作）
+- 然后关闭 ZCode，**轮询等待 `app.asar` 文件锁真正释放**再注入
+- 完成后用 `explorer.exe` 重启 ZCode（不挂控制台窗口）
+- 全过程写日志到 `%TEMP%\zcode-model-puller-install.log`
+
+```bat
+bin\install-detached.cmd
+```
+
+> 普通用户直接双击 `install.cmd` 即可；只有需要无人值守时才用这个。
+
 ## 卸载 / 还原
 
 双击 `rollback.cmd`，从 `app.asar.original.bak` 还原官方原版包。
+
+## 数据目录（重要）
+
+ZCode 的供应商配置**不一定在** `~/.zcode/v2/provider_config.json`。如果机器上设了
+`ZCODE_DATA_BASE_DIR` 环境变量（迁移过数据目录的安装常见），真正的配置在：
+
+```
+%ZCODE_DATA_BASE_DIR%\.zcode\v2\provider_config.json
+```
+
+注入的 IPC 会优先读这个位置，找不到才回退到 `~/.zcode`。如果不这样做，在迁移过数据
+目录的机器上，按钮会去读写 C 盘那份**过期**的配置，界面里一个已配置的供应商都看不到。
 
 ## 查看状态
 
@@ -163,7 +190,9 @@ ZCode 每次自动更新会**整包替换 `app.asar`**，注入随之失效，�
 ├── zcode-model-puller.js  前端注入脚本：按钮与弹窗 UI（上游原样，未改动）
 ├── bin/
 │   ├── _env.cmd           共享环境探测（Python / 工具路径）
-│   ├── install.cmd        安装主逻辑
+│   ├── install.cmd        安装主逻辑（交互式）
+│   ├── install-detached.cmd  无人值守安装（等锁释放后注入）
+│   ├── lock_probe.py      探测 app.asar 是否已解锁
 │   ├── rollback.cmd       还原主逻辑
 │   ├── status.cmd         查看状态
 │   └── restart-clean.vbs  无窗口重启 ZCode（清理遗留控制台用）

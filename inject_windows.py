@@ -172,19 +172,34 @@ def patch_main(original: str) -> str:
         raise RuntimeError("main 的 SaveMcpToUserDirectory 锚点缺失")
     ipc_var = m.group(1)
 
+    # 配置路径必须跟着 ZCode 的真实数据目录走：ZCode 用 ZCODE_DATA_BASE_DIR
+    # 覆盖数据根目录（迁移过数据目录的机器上 ~/.zcode 只是旧残留）。写死 homedir
+    # 会读写错文件，界面里看不到任何已配置供应商。
+    # 首段必须延续上面那条 `let ...=...` 声明（逗号分隔的声明符），
+    # 不能另起 `let`，否则会变成 "...,let x" 的非法语句。
+    # 块内单句必须带分号，否则 `file=c}catch` 会被当成表达式续接而报错。
+    resolve_cfg = (
+        'env=(process.env.ZCODE_DATA_BASE_DIR||"").trim(),file=null;'
+        'if(env){let c=p.join(env,".zcode","v2","provider_config.json");'
+        'try{if(f.existsSync(c))file=c;}catch{}}'
+        'if(!file)file=p.join(o.homedir(),".zcode","v2","provider_config.json");'
+    )
+
     read_h = (
         f'{ipc_var}.handle("{IPC_READ}",async()=>{{try{{let{{default:f}}=await import("node:fs"),'
         '{default:p}=await import("node:path"),{default:o}=await import("node:os"),'
-        'file=p.join(o.homedir(),".zcode","v2","provider_config.json");'
-        "return{success:!0,data:JSON.parse(f.readFileSync(file,\"utf-8\"))}}"
+        + resolve_cfg +
+        "return{success:!0,data:JSON.parse(f.readFileSync(file,\"utf-8\")),path:file}}"
         "catch(e){return{success:!1,error:String(e)}}}),"
     )
     write_h = (
         f'{ipc_var}.handle("{IPC_WRITE}",async(e,d)=>{{try{{let{{default:f}}=await import("node:fs"),'
         '{default:p}=await import("node:path"),{default:o}=await import("node:os"),'
-        'file=p.join(o.homedir(),".zcode","v2","provider_config.json"),tmp=file+".puller.tmp";'
+        + resolve_cfg +
+        'try{f.mkdirSync(p.dirname(file),{recursive:!0})}catch{}'
+        'let tmp=file+".puller.tmp";'
         'f.writeFileSync(tmp,JSON.stringify(d,null,2),"utf-8");'
-        "try{f.chmodSync(tmp,384)}catch{}f.renameSync(tmp,file);return{success:!0}}"
+        "try{f.chmodSync(tmp,384)}catch{}f.renameSync(tmp,file);return{success:!0,path:file}}"
         "catch(e){return{success:!1,error:String(e)}}}),"
     )
     fetch_h = FETCH_HANDLER.replace("@IPC@", ipc_var).replace("@CHANNEL@", IPC_FETCH)
@@ -810,6 +825,13 @@ def do_print_exe(args) -> int:
     return 0
 
 
+def do_print_asar(args) -> int:
+    """输出 app.asar 的完整路径（供无交互安装脚本探测文件锁用）。"""
+    root = find_install_root(args.zcode_dir)
+    print(str(root / "resources" / ASAR_FILENAME))
+    return 0
+
+
 def main() -> int:
     # Windows 控制台默认 GBK，打印 emoji 会抛 UnicodeEncodeError；统一改 UTF-8 并用 replace 兜底
     for stream in (sys.stdout, sys.stderr):
@@ -827,6 +849,7 @@ def main() -> int:
     g.add_argument("--status", action="store_true")
     g.add_argument("--build-only", action="store_true")
     g.add_argument("--print-exe", action="store_true", help="仅输出 ZCode.exe 路径")
+    g.add_argument("--print-asar", action="store_true", help="仅输出 app.asar 路径")
     args = ap.parse_args()
 
     if args.install:
@@ -839,6 +862,8 @@ def main() -> int:
         return do_build_only(args)
     if args.print_exe:
         return do_print_exe(args)
+    if args.print_asar:
+        return do_print_asar(args)
     ap.print_help()
     return 0
 
