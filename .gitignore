@@ -1,0 +1,19 @@
+# 构建产物与本地状态
+work/
+*.pyc
+__pycache__/
+install-record.json
+
+# 备份 / 补丁包（绝不应提交，含完整的 389MB app.asar）
+*.asar
+*.asar.bak
+*.bak
+*.puller.new
+*.oldversion.bak
+
+# 编辑器和系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

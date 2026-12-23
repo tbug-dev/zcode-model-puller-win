@@ -1,0 +1,14 @@
+# 批处理与 VBS 必须是 CRLF，否则在 Windows 上可能无法正确解析
+*.cmd   text eol=crlf
+*.vbs   text eol=crlf
+*.bat   text eol=crlf
+
+# Python / Markdown / JS 用 LF 即可
+*.py    text eol=lf
+*.md    text eol=lf
+*.js    text eol=lf
+*.json  text eol=lf
+
+# 二进制/大文件绝不入库
+*.asar  binary
+*.bak   binary
