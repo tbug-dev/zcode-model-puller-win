@@ -36,16 +36,23 @@ if not defined PY (
     )
 )
 
-rem ---- 2) py launcher ----
+rem ---- 2) py launcher (skip Microsoft Store stub) ----
 if not defined PY (
     where py >nul 2>&1
-    if not errorlevel 1 set "PY=py"
+    if not errorlevel 1 (
+        py -V >nul 2>&1
+        if not errorlevel 1 set "PY=py"
+    )
 )
 
-rem ---- 3) python on PATH ----
+rem ---- 3) python on PATH (must actually run; the Store alias is a 0-byte
+rem         stub that fails with 9009 and must not be selected) ----
 if not defined PY (
     where python >nul 2>&1
-    if not errorlevel 1 set "PY=python"
+    if not errorlevel 1 (
+        python -c "import sys" >nul 2>&1
+        if not errorlevel 1 set "PY=python"
+    )
 )
 
 if not defined PY (

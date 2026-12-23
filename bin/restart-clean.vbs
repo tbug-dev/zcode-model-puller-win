@@ -129,7 +129,8 @@ Function ResolveExeFromTool()
     End If
 End Function
 
-' Same lookup order as bin\_env.cmd.
+' Same lookup order as bin\_env.cmd. The Microsoft Store python alias is a
+' 0-byte stub that fails at runtime, so each candidate must actually run.
 Function FindPython()
     Dim p
     FindPython = ""
@@ -141,11 +142,16 @@ Function FindPython()
     End If
 
     If RunQuiet("where py") = 0 Then
-        FindPython = "py"
-        Exit Function
+        If RunQuiet("py -c ""import sys""") = 0 Then
+            FindPython = "py"
+            Exit Function
+        End If
     End If
+
     If RunQuiet("where python") = 0 Then
-        FindPython = "python"
+        If RunQuiet("python -c ""import sys""") = 0 Then
+            FindPython = "python"
+        End If
     End If
 End Function
 
